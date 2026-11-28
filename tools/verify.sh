@@ -21,7 +21,11 @@
 #                 replay against a jump, the 12-bit palette, the whole-pixel
 #                 scroller, and the output being the chip's picture -- the
 #                 GL ones at 1280x720 AND 320x180, each with its negative
-#                 control
+#                 control. Then the host's facts: Resolume's repeat draws of
+#                 one instant are the one draw, the clock's unit is voted
+#                 from Resolume-like draws, the host's GL state comes back,
+#                 and the first constructor is quick and the log folder made
+#                 without a shell (--diag, first, in a process of its own)
 #   pipe          the fleet's --pipe frame format writes whole frames
 #   demo-port     the browser demo's JavaScript port of the chips and the
 #                 cracktro paints the plugin's fields byte for byte, through
@@ -201,7 +205,7 @@ fi
 CPTEST="$BUILD/cptest"
 
 step "suites"
-for t in names copper line bitplanes fields replay palette scroll scaling; do
+for t in diag names copper line bitplanes fields replay palette scroll scaling repeats clock glstate; do
 	if "$CPTEST" --$t >/tmp/copperlist-$t.txt 2>&1; then
 		n=$(grep -c '^  ok' /tmp/copperlist-$t.txt)
 		if [ "$n" -gt 0 ]; then pass "cptest --$t ($n assertions)"; else pass "cptest --$t"; fi
@@ -316,6 +320,22 @@ fi
 
 step "bench"
 "$CPTEST" --bench 2>&1 | sed 's/^/   /'
+
+# ---------------------------------------------------------------------------
+# Arena presets: the XML compiled into the plugin (presets/arena/**.xml) must be
+# what presets/arena.json says, built by the fleet kit in
+# stoatworks-backend/resolume-presets. The kit lives outside this repo, so a
+# machine without the backend checkout skips the check.
+# ---------------------------------------------------------------------------
+step "Arena presets"
+KIT="${ARENA_PRESETS_KIT:-$HOME/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py}"
+if [[ ! -f "$KIT" ]]; then
+	printf '   skipped: no kit at %s -- presets/arena/**.xml is UNCHECKED\n' "$KIT"
+elif python3 "$KIT" build . --check >/dev/null 2>&1; then
+	pass "presets/arena/**.xml agrees with presets/arena.json"
+else
+	fail "presets/arena/**.xml is stale: run $KIT build ."
+fi
 
 printf '\n'
 if [ "$failures" -eq 0 ]; then

@@ -1,6 +1,7 @@
 #include "Clock.h"
 
 #include <chrono>
+#include <initializer_list>
 
 namespace copperlist
 {
@@ -22,7 +23,7 @@ const char* Clock::Unit() const
 
 void Clock::Tick( double hostTime, bool hostTimeSeen )
 {
-	const double wallNow = WallSeconds();
+	const double wallNow = mTestWall >= 0.0 ? mTestWall : WallSeconds();
 	if( mWallStart < 0.0 )
 		mWallStart = wallNow;
 
@@ -34,15 +35,27 @@ void Clock::Tick( double hostTime, bool hostTimeSeen )
 	if( !mForced && mScale == 0.0 && raw >= 0.0 && mLastRaw >= 0.0 && mLastWall >= 0.0 )
 	{
 		const double hostDelta = raw - mLastRaw;
-		const double wallDelta = wallNow - mLastWall;
 
-		// A paused host, a looping clip or a stalled frame tells us nothing.
-		if( hostDelta > 0.0 && wallDelta >= 0.0005 )
+		// A paused host, a looping clip, a repeat draw of the same instant or a
+		// stalled frame tells us nothing.
+		if( hostDelta > 0.0 )
 		{
-			const double ratio = hostDelta / wallDelta;
-			if( ratio > 0.1 && ratio < 10.0 )
+			// 2 for milliseconds, 1 for seconds, 0 for neither; each reading of
+			// the wall time votes, and milliseconds outrank seconds (see above).
+			int vote = 0;
+			for( const double wallDelta : { wallNow - mLastWall, debugLastCallOnly ? -1.0 : wallNow - mFirstWall } )
+			{
+				if( !( wallDelta >= 0.0005 ) )
+					continue;
+				const double ratio = hostDelta / wallDelta;
+				if( ratio > 100.0 && ratio < 10000.0 )
+					vote = 2;
+				else if( ratio > 0.1 && ratio < 10.0 && vote == 0 )
+					vote = 1;
+			}
+			if( vote == 1 )
 				++mSecondsVotes;
-			else if( ratio > 100.0 && ratio < 10000.0 )
+			else if( vote == 2 )
 				++mMillisVotes;
 
 			if( mSecondsVotes >= kVotesNeeded || mMillisVotes >= kVotesNeeded )
@@ -50,6 +63,8 @@ void Clock::Tick( double hostTime, bool hostTimeSeen )
 		}
 	}
 
+	if( raw >= 0.0 && raw != mLastRaw )
+		mFirstWall = wallNow;
 	if( raw >= 0.0 )
 		mLastRaw = raw;
 	mLastWall = wallNow;

@@ -8,6 +8,8 @@
 
 #if defined( _WIN32 )
 	#include <windows.h>
+#else
+	#include <sys/stat.h>
 #endif
 
 namespace copperlist::diag
@@ -73,8 +75,14 @@ void createDirectories( const std::string& path )
 	}
 	CreateDirectoryA( path.c_str(), nullptr );
 #else
-	std::string command = "mkdir -p '" + path + "'";
-	(void)std::system( command.c_str() );
+	// mkdir(2) a component at a time, as `mkdir -p` does, and no shell. This
+	// runs in InitGL, on the host's render thread: std::system forked
+	// Resolume to run `mkdir -p '<path>'` (3-8 ms), and a quote in the path
+	// -- a $HOME of /Users/o'brien -- ended the quoted string early, so the
+	// folder was never made and nothing was ever logged. `cptest --diag`.
+	for( size_t slash = path.find( '/', 1 ); slash != std::string::npos; slash = path.find( '/', slash + 1 ) )
+		(void)::mkdir( path.substr( 0, slash ).c_str(), 0755 );
+	(void)::mkdir( path.c_str(), 0755 );
 #endif
 }
 

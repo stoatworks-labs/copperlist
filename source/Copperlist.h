@@ -89,12 +89,21 @@ public:
 
 	void ForceSecondsClock() { mClock.ForceSeconds(); }
 	void ForceMillisecondsClock() { mClock.ForceMilliseconds(); }
+	void SetWallForTest( double seconds ) { mClock.SetWallForTest( seconds ); }
+	Clock& ClockForTest() { return mClock; }
 	double ClockSeconds() const { return mClock.Seconds(); }
+	const char* ClockUnit() const { return mClock.Unit(); }
 
 	/// Negative controls for `--fields`: the field number from a float, and
 	/// from a double with no allowance for the host's own rounding of t.
 	bool debugFloatClock   = false;
 	bool debugExactFloor   = false;
+	/// Negative control for `--glstate`: set up the GL state for the draw
+	/// but do not put the host's back.
+	bool debugLeakGLState  = false;
+	/// Negative control for `--repeats`: run the field again on a repeat
+	/// draw of the same host time, as a per-call stepper would.
+	bool debugRerunRepeats = false;
 
 	/// Fields a single host frame will run before it treats the gap as a jump.
 	static constexpr int kCatchUp = 4;

@@ -15,6 +15,14 @@
 	    --palette     every output channel a multiple of 17
 	    --scroll      the scroller moves by exactly an integer, by exact match
 	    --scaling     the output IS the chip's picture, Integer and Fit
+	    --repeats     three draws at one host time are the one draw, byte for
+	                  byte, and run no more fields (Resolume's repeat draws)
+	    --clock       the clock's unit voted from Resolume-like draws, repeats
+	                  late in the frame included; then the host's field
+	    --glstate     the host's GL state comes back as handed over, and a
+	                  host's own state does not change the picture
+	    --diag        the first constructor is quick and touches no disk; the
+	                  log folder is made without a shell (run it on its own)
 	    --names       no parameter name over FFGL's 16 characters
 	    --list        the fleet's parameter listing, for tools/sweep.py
 	    --bench       emulation ms/field, and ms/frame at 720p, 1080p and 4K
@@ -80,8 +88,11 @@
 #include <vector>
 
 #include "Copperlist.h"
+#include "Diag.h"
 #include "demo/Font.h"
 
+#include <dirent.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 using namespace copperlist;
@@ -1437,6 +1448,522 @@ int runBench()
 }
 
 //---------------------------------------------------------------------------
+// --diag
+//---------------------------------------------------------------------------
+namespace
+{
+/// rm -rf, without a shell, for the folder --diag made.
+void removeTree( const std::string& path )
+{
+	if( DIR* dir = opendir( path.c_str() ) )
+	{
+		while( dirent* entry = readdir( dir ) )
+		{
+			const std::string name = entry->d_name;
+			if( name == "." || name == ".." )
+				continue;
+			const std::string child = path + "/" + name;
+			struct stat       info {};
+			if( lstat( child.c_str(), &info ) == 0 && S_ISDIR( info.st_mode ) )
+				removeTree( child );
+			else
+				unlink( child.c_str() );
+		}
+		closedir( dir );
+	}
+	rmdir( path.c_str() );
+}
+
+bool isDirectory( const std::string& path )
+{
+	struct stat info {};
+	return stat( path.c_str(), &info ) == 0 && S_ISDIR( info.st_mode );
+}
+} // namespace
+
+int runDiag()
+{
+	std::printf( "the first constructor is quick and touches no disk; the log folder is made without a shell\n\n"
+				 "  Arena 7.29 instantiates one plugin while it deinitialises another on a second thread, and the\n"
+				 "  SDK deletes its prototype mid-instantiateGL behind a slow constructor. The log folder used to be\n"
+				 "  made by std::system( \"mkdir -p '...'\" ): a fork of the host, and a quote in the path ended the\n"
+				 "  quoted string early, so the folder was never made and nothing was logged.\n\n" );
+	if( !diag::logPath().empty() )
+	{
+		Check( false, "the log was opened earlier in this process -- run --diag on its own" );
+		return 1;
+	}
+	const char*         tmp     = std::getenv( "TMPDIR" );
+	const std::string   pattern = std::string( tmp != nullptr && *tmp != '\0' ? tmp : "/tmp" ) + "/cptest-diag-XXXXXX";
+	std::vector< char > buffer( pattern.begin(), pattern.end() );
+	buffer.push_back( '\0' );
+	if( mkdtemp( buffer.data() ) == nullptr )
+	{
+		Check( false, "could not make a temporary folder" );
+		return 1;
+	}
+	const std::string root = buffer.data();
+	// A quote, double quotes and a dollar: a shell chokes on or expands each.
+	const std::string parent = root + "/O'Brien's \"show\" $HOME";
+	const std::string folder = parent + "/logs";
+	setenv( "COPPERLIST_LOG_DIR", folder.c_str(), 1 );
+
+	using Clock = std::chrono::steady_clock;
+	auto micros = []( Clock::time_point a, Clock::time_point b ) {
+		return std::chrono::duration< double, std::micro >( b - a ).count();
+	};
+	double first = 0.0, worst = 0.0;
+	{
+		const auto t0 = Clock::now();
+		auto*      p  = new CopperlistPlugin();
+		const auto t1 = Clock::now();
+		delete p;
+		first = micros( t0, t1 );
+		for( int i = 0; i < 50; ++i )
+		{
+			const auto a = Clock::now();
+			auto*      q = new CopperlistPlugin();
+			const auto b = Clock::now();
+			delete q;
+			worst = std::max( worst, micros( a, b ) );
+		}
+	}
+	const bool touched = isDirectory( parent ) || !diag::logPath().empty();
+	Check( first < 2000.0 && worst < 2000.0 && !touched,
+		   "first constructor " + F( first, 0 ) + " us, the next 50 at worst " + F( worst, 0 ) +
+			   " us (bound 2000); the log folder " + ( touched ? "WAS made by a constructor" : "is not made until the log opens" ) );
+
+	const auto t3 = Clock::now();
+	diag::init();
+	const auto  t4 = Clock::now();
+	std::string text;
+	{
+		std::ifstream     file( diag::logPath() );
+		std::stringstream all;
+		all << file.rdbuf();
+		text = all.str();
+	}
+	const bool   made    = isDirectory( folder );
+	const bool   written = text.find( "plugin loaded" ) != std::string::npos;
+	const double open    = micros( t3, t4 );
+	// InitGL opens the log on the host's render thread. A shell to make the
+	// folder cost 7 ms here; mkdir(2) and the first line take about 1, most
+	// of it the C library loading the time zone for the line's timestamp.
+	Check( made && written && open < 3000.0,
+		   std::string( "a log folder with a quote, double quotes and a $ in its path: " ) + ( made ? "made" : "NOT made" ) +
+			   ", the first line " + ( written ? "written" : "NOT written" ) + ", " + F( open, 0 ) +
+			   " us to open (bound 3000)" );
+	removeTree( root );
+	return failures == 0 ? 0 : 1;
+}
+
+//---------------------------------------------------------------------------
+// --glstate
+//---------------------------------------------------------------------------
+namespace
+{
+/// A host's own program, so "the host's program is still bound" means
+/// something other than "0 is still bound".
+GLuint hostProgram()
+{
+	const char* vs = "#version 410 core\nvoid main() { gl_Position = vec4( 0.0 ); }\n";
+	const char* fs = "#version 410 core\nout vec4 c;\nvoid main() { c = vec4( 1.0 ); }\n";
+	const GLuint v = glCreateShader( GL_VERTEX_SHADER ), f = glCreateShader( GL_FRAGMENT_SHADER );
+	glShaderSource( v, 1, &vs, nullptr );
+	glShaderSource( f, 1, &fs, nullptr );
+	glCompileShader( v );
+	glCompileShader( f );
+	const GLuint p = glCreateProgram();
+	glAttachShader( p, v );
+	glAttachShader( p, f );
+	glLinkProgram( p );
+	glDeleteShader( v );
+	glDeleteShader( f );
+	return p;
+}
+
+struct HostState
+{
+	GLint     viewport[ 4 ] = {};
+	GLboolean blend = 0, depth = 0, cull = 0, scissor = 0;
+	GLint     program = 0, vao = 0, drawFbo = 0, readFbo = 0, active = 0, unit0 = 0, unit3 = 0;
+	GLint     unpackBuffer = 0, alignment = 0, rowLength = 0, skipPixels = 0, skipRows = 0;
+
+	static HostState Read()
+	{
+		HostState s;
+		glGetIntegerv( GL_VIEWPORT, s.viewport );
+		s.blend   = glIsEnabled( GL_BLEND );
+		s.depth   = glIsEnabled( GL_DEPTH_TEST );
+		s.cull    = glIsEnabled( GL_CULL_FACE );
+		s.scissor = glIsEnabled( GL_SCISSOR_TEST );
+		glGetIntegerv( GL_CURRENT_PROGRAM, &s.program );
+		glGetIntegerv( GL_VERTEX_ARRAY_BINDING, &s.vao );
+		glGetIntegerv( GL_DRAW_FRAMEBUFFER_BINDING, &s.drawFbo );
+		glGetIntegerv( GL_READ_FRAMEBUFFER_BINDING, &s.readFbo );
+		glGetIntegerv( GL_ACTIVE_TEXTURE, &s.active );
+		glActiveTexture( GL_TEXTURE0 );
+		glGetIntegerv( GL_TEXTURE_BINDING_2D, &s.unit0 );
+		glActiveTexture( GL_TEXTURE3 );
+		glGetIntegerv( GL_TEXTURE_BINDING_2D, &s.unit3 );
+		glActiveTexture( static_cast< GLenum >( s.active ) );
+		glGetIntegerv( GL_PIXEL_UNPACK_BUFFER_BINDING, &s.unpackBuffer );
+		glGetIntegerv( GL_UNPACK_ALIGNMENT, &s.alignment );
+		glGetIntegerv( GL_UNPACK_ROW_LENGTH, &s.rowLength );
+		glGetIntegerv( GL_UNPACK_SKIP_PIXELS, &s.skipPixels );
+		glGetIntegerv( GL_UNPACK_SKIP_ROWS, &s.skipRows );
+		return s;
+	}
+
+	/// How many of the things above differ, and which, by name.
+	int Differences( const HostState& o, std::set< std::string >& names ) const
+	{
+		int  n    = 0;
+		auto diff = [ & ]( bool d, const char* what ) {
+			if( d )
+			{
+				++n;
+				names.insert( what );
+			}
+		};
+		diff( std::memcmp( viewport, o.viewport, sizeof( viewport ) ) != 0, "viewport" );
+		diff( blend != o.blend, "blend" );
+		diff( depth != o.depth, "depth test" );
+		diff( cull != o.cull, "cull face" );
+		diff( scissor != o.scissor, "scissor" );
+		diff( program != o.program, "program" );
+		diff( vao != o.vao, "vertex array" );
+		diff( drawFbo != o.drawFbo || readFbo != o.readFbo, "framebuffers" );
+		diff( active != o.active, "active texture unit" );
+		diff( unit0 != o.unit0, "unit 0's texture" );
+		diff( unit3 != o.unit3, "unit 3's texture" );
+		diff( unpackBuffer != o.unpackBuffer, "pixel-unpack buffer" );
+		diff( alignment != o.alignment, "unpack alignment" );
+		diff( rowLength != o.rowLength || skipPixels != o.skipPixels || skipRows != o.skipRows, "unpack row length/skips" );
+		return n;
+	}
+};
+
+struct GLStateOutcome
+{
+	int                     wrongState = 0, wrongImages = 0, errors = 0, draws = 0;
+	std::set< std::string > names;
+};
+
+/// Nine host frames, each drawn twice at the same time (the second draws
+/// without an upload), the Standard changed at frame 6 so the texture is
+/// made again: once with clean state, once with a host's state of its own
+/// around every draw. The pictures must agree and the state come back.
+GLStateOutcome measureGLState( const Raster& r, bool leak )
+{
+	GLStateOutcome o;
+	std::vector< Image > want;
+	{
+		CopperlistPlugin p;
+		everything( p );
+		Gl gl( p, r.w, r.h );
+		for( int f = 0; f < 9; ++f )
+		{
+			p.SetFloatParameter( PT_STANDARD, f < 6 ? 0.0f : 1.0f );
+			for( int repeat = 0; repeat < 2; ++repeat )
+				want.push_back( gl.frame( f / 50.0 ) );
+		}
+	}
+
+	CopperlistPlugin p;
+	everything( p );
+	p.debugLeakGLState = leak;
+	Gl     gl( p, r.w, r.h );
+	GLuint vao = 0, unpack = 0, tex[ 2 ] = {};
+	glGenVertexArrays( 1, &vao );
+	glGenBuffers( 1, &unpack );
+	glBindBuffer( GL_PIXEL_UNPACK_BUFFER, unpack );
+	glBufferData( GL_PIXEL_UNPACK_BUFFER, 64, nullptr, GL_STREAM_DRAW );
+	glBindBuffer( GL_PIXEL_UNPACK_BUFFER, 0 );
+	glGenTextures( 2, tex );
+	const GLuint program = hostProgram();
+	while( glGetError() != GL_NO_ERROR )
+	{
+	}
+
+	size_t k = 0;
+	for( int f = 0; f < 9; ++f )
+	{
+		p.SetFloatParameter( PT_STANDARD, f < 6 ? 0.0f : 1.0f );
+		for( int repeat = 0; repeat < 2; ++repeat, ++k )
+		{
+			// Clear to the sentinel with clean state, then hand over a host's.
+			glBindFramebuffer( GL_FRAMEBUFFER, gl.target.fbo );
+			glViewport( 0, 0, r.w, r.h );
+			glClearColor( 1.0f, 0.0f, 1.0f, 1.0f );
+			glClear( GL_COLOR_BUFFER_BIT );
+
+			glViewport( 3, 5, r.w - 7, r.h - 9 );
+			glEnable( GL_BLEND );
+			glBlendFunc( GL_ONE, GL_ONE );
+			glEnable( GL_DEPTH_TEST );
+			glEnable( GL_CULL_FACE );
+			glCullFace( GL_FRONT );// the plugin's one triangle faces front
+			glEnable( GL_SCISSOR_TEST );
+			glScissor( 0, 0, 16, 16 );
+			glUseProgram( program );
+			glBindVertexArray( vao );
+			glActiveTexture( GL_TEXTURE0 );
+			glBindTexture( GL_TEXTURE_2D, tex[ 0 ] );
+			glActiveTexture( GL_TEXTURE3 );
+			glBindTexture( GL_TEXTURE_2D, tex[ 1 ] );
+			glBindBuffer( GL_PIXEL_UNPACK_BUFFER, unpack );
+			glPixelStorei( GL_UNPACK_ALIGNMENT, 2 );
+			glPixelStorei( GL_UNPACK_ROW_LENGTH, 7 );
+			glPixelStorei( GL_UNPACK_SKIP_PIXELS, 1 );
+			glPixelStorei( GL_UNPACK_SKIP_ROWS, 1 );
+			const HostState before = HostState::Read();
+
+			ProcessOpenGLStruct pg = {};
+			pg.HostFBO             = gl.target.fbo;
+			p.SetTime( f / 50.0 );
+			p.ProcessOpenGL( &pg );
+			++o.draws;
+
+			o.wrongState += HostState::Read().Differences( before, o.names );
+			while( glGetError() != GL_NO_ERROR )
+				++o.errors;
+
+			// Back to clean state to read the picture.
+			glDisable( GL_BLEND );
+			glDisable( GL_DEPTH_TEST );
+			glDisable( GL_CULL_FACE );
+			glDisable( GL_SCISSOR_TEST );
+			glUseProgram( 0 );
+			glBindVertexArray( 0 );
+			glBindTexture( GL_TEXTURE_2D, 0 );
+			glActiveTexture( GL_TEXTURE0 );
+			glBindTexture( GL_TEXTURE_2D, 0 );
+			glBindBuffer( GL_PIXEL_UNPACK_BUFFER, 0 );
+			glPixelStorei( GL_UNPACK_ALIGNMENT, 4 );
+			glPixelStorei( GL_UNPACK_ROW_LENGTH, 0 );
+			glPixelStorei( GL_UNPACK_SKIP_PIXELS, 0 );
+			glPixelStorei( GL_UNPACK_SKIP_ROWS, 0 );
+			if( !( readBack( gl.target ) == want[ k ] ) )
+				++o.wrongImages;
+		}
+	}
+	glDeleteProgram( program );
+	glDeleteTextures( 2, tex );
+	glDeleteBuffers( 1, &unpack );
+	glDeleteVertexArrays( 1, &vao );
+	return o;
+}
+
+std::string joined( const std::set< std::string >& names )
+{
+	std::string s;
+	for( const std::string& n : names )
+		s += ( s.empty() ? "" : ", " ) + n;
+	return s.empty() ? "none" : s;
+}
+} // namespace
+
+int runGLState()
+{
+	std::printf( "the host's GL state comes back as it was handed over, and does not change the picture\n\n"
+				 "  nine frames, each drawn twice at one host time, the Standard changed at frame 6 (a new texture);\n"
+				 "  around every draw the host's own viewport, blend, depth test, front-face culling, a 16x16 scissor,\n"
+				 "  program, vertex array, textures on units 0 and 3 (3 active), a pixel-unpack buffer, unpack\n"
+				 "  alignment 2, row length 7 and skips of 1; compared with the same frames drawn on clean state\n\n" );
+	if( !openGL() )
+		return 1;
+	for( const Raster& r : kRasters )
+	{
+		const GLStateOutcome o = measureGLState( r, false );
+		Check( o.wrongState == 0 && o.wrongImages == 0 && o.errors == 0,
+			   std::to_string( r.w ) + "x" + std::to_string( r.h ) + ": " + std::to_string( o.draws ) + " draws, " +
+				   std::to_string( o.wrongState ) + " things not put back (" + joined( o.names ) + "), " +
+				   std::to_string( o.wrongImages ) + " pictures not the clean draw's, " + std::to_string( o.errors ) +
+				   " GL errors" );
+	}
+
+	std::printf( "\n  negative control -- must FAIL:\n" );
+	const GLStateOutcome o = measureGLState( kRasters[ 1 ], true );
+	Check( o.wrongState > 0, "the state set up for the draw but not put back is caught (" + std::to_string( o.wrongState ) +
+								 " things over " + std::to_string( o.draws ) + " draws: " + joined( o.names ) + ")" );
+	return failures == 0 ? 0 : 1;
+}
+
+//---------------------------------------------------------------------------
+// --repeats
+//---------------------------------------------------------------------------
+struct RepeatOutcome
+{
+	int     differ = 0, draws = 0;
+	int64_t fieldsOnce = 0, fieldsRepeated = 0;
+};
+
+/// 90 host frames at 60 fps from Arena's clock, in milliseconds as Arena sends
+/// it: drawn once each, then three times each at the same host time with
+/// SetTime before every draw. Every draw of the second run is compared with
+/// its frame in the first.
+RepeatOutcome measureRepeats( const Raster& r, bool perCallStepper )
+{
+	RepeatOutcome        o;
+	std::vector< Image > once;
+	const double         epochMs = 88113550.0;
+	// The perturbation goes into both runs, so only the repeats can differ.
+	auto setUp = [ perCallStepper ]( CopperlistPlugin& p ) {
+		everything( p );
+		p.ForceMillisecondsClock();
+		p.debugRerunRepeats                    = perCallStepper;
+		p.DemoForTest().debug.accumulateScroll = perCallStepper;
+	};
+	{
+		CopperlistPlugin p;
+		setUp( p );
+		Gl gl( p, r.w, r.h );
+		for( int f = 0; f < 90; ++f )
+		{
+			once.push_back( gl.frame( epochMs + f * 1000.0 / 60.0 ) );
+			o.fieldsOnce += p.FieldsRunLastAdvance();
+		}
+	}
+	CopperlistPlugin p;
+	setUp( p );
+	Gl gl( p, r.w, r.h );
+	for( int f = 0; f < 90; ++f )
+		for( int repeat = 0; repeat < 3; ++repeat )
+		{
+			o.differ += !( gl.frame( epochMs + f * 1000.0 / 60.0 ) == once[ static_cast< size_t >( f ) ] );
+			o.fieldsRepeated += p.FieldsRunLastAdvance();
+			++o.draws;
+		}
+	return o;
+}
+
+int runRepeats()
+{
+	std::printf( "Resolume draws each instant two or more times (preview, output, thumbnails) at one host time:\n"
+				 "three draws an instant are the one draw, byte for byte, and run no more fields\n\n" );
+	if( !openGL() )
+		return 1;
+	for( const Raster& r : kRasters )
+	{
+		const RepeatOutcome o = measureRepeats( r, false );
+		Check( o.differ == 0 && o.fieldsRepeated == o.fieldsOnce,
+			   std::to_string( r.w ) + "x" + std::to_string( r.h ) + ": " + std::to_string( o.draws ) + " draws of 90 frames, " +
+				   std::to_string( o.differ ) + " not the single draw's bytes; " + std::to_string( o.fieldsRepeated ) +
+				   " fields run against " + std::to_string( o.fieldsOnce ) + " drawn once" );
+	}
+	std::printf( "\n  negative control -- must FAIL:\n" );
+	const RepeatOutcome o = measureRepeats( kRasters[ 1 ], true );
+	Check( o.differ > 0 && o.fieldsRepeated > o.fieldsOnce,
+		   "a scroller stepped per call, re-run on every repeat, is caught (" + std::to_string( o.differ ) + " of " +
+			   std::to_string( o.draws ) + " draws differ, " + std::to_string( o.fieldsRepeated ) + " fields run against " +
+			   std::to_string( o.fieldsOnce ) + ")" );
+	return failures == 0 ? 0 : 1;
+}
+
+//---------------------------------------------------------------------------
+// --clock
+//---------------------------------------------------------------------------
+namespace
+{
+struct ClockCase
+{
+	const char* what;
+	bool        millis;
+	double      hostStart;   ///< seconds
+	double      offsets[ 3 ];///< wall seconds after the instant, per draw
+	bool        hold;        ///< instant 2 held and drawn for 10 s, then the clock runs on
+};
+
+struct ClockOutcome
+{
+	std::string unit;
+	int         settledAt = -1, offHost = 0, split = 0;
+	int64_t     ranAfter = 0, distinctAfter = 0;
+	bool        Pass( bool millis ) const
+	{
+		return settledAt >= 0 && settledAt <= 8 && unit == ( millis ? "milliseconds" : "seconds" ) && offHost == 0 &&
+			   ranAfter == distinctAfter;
+	}
+};
+
+/// A 60 fps host for 120 instants, PAL, the unit voted as in a host.
+ClockOutcome measureClock( const ClockCase& c, bool lastCallOnly )
+{
+	ClockOutcome     o;
+	CopperlistPlugin p;
+	quiet( p );
+	p.ClockForTest().debugLastCallOnly = lastCallOnly;
+	int64_t lastField                  = -1;
+	double  wallShift                  = 0.0;
+	for( int k = 0; k < 120; ++k )
+	{
+		const double host    = c.hostStart + k / 60.0;
+		int64_t      first   = -1;
+		bool         differs = false;
+		const int    draws   = ( c.hold && k == 2 ) ? 600 : 1;
+		for( int d = 0; d < draws; ++d )
+			for( double offset : c.offsets )
+			{
+				p.SetWallForTest( 100.0 + k / 60.0 + wallShift + d / 60.0 + offset );
+				p.SetTime( c.millis ? host * 1000.0 : host );
+				p.Tick();
+				if( o.settledAt >= 0 )
+				{
+					o.offHost += p.LastField() != CopperlistPlugin::FieldIndex( host, chip::kPal.fieldHz );
+					o.ranAfter += p.FieldsRunLastAdvance();
+					if( p.LastField() != lastField )
+						++o.distinctAfter;
+				}
+				lastField = p.LastField();
+				if( first < 0 )
+					first = p.LastField();
+				differs = differs || p.LastField() != first;
+			}
+		if( c.hold && k == 2 )
+			wallShift = 10.0;
+		o.split += differs;
+		if( o.settledAt < 0 && std::string( p.ClockUnit() ) != "undecided" )
+			o.settledAt = k;
+	}
+	o.unit = p.ClockUnit();
+	return o;
+}
+
+std::string describe( const ClockCase& c, const ClockOutcome& o )
+{
+	return std::string( c.what ) + ": " + o.unit + ( o.settledAt >= 0 ? " at instant " + std::to_string( o.settledAt ) : "" ) +
+		   " (want " + ( c.millis ? "milliseconds" : "seconds" ) + " by 8); after that " + std::to_string( o.offHost ) +
+		   " draws off the host's field, " + std::to_string( o.ranAfter ) + " fields run for " +
+		   std::to_string( o.distinctAfter ) + " new ones; " + std::to_string( o.split ) +
+		   " of 120 instants whose draws landed on different fields";
+}
+} // namespace
+
+int runClock()
+{
+	std::printf( "the clock's unit is decided from Resolume-like draws: three an instant, the same host time each,\n"
+				 "laid out in wall time; once decided every draw lands on the host's field and repeats run nothing\n\n"
+				 "  a 60 fps host for 120 instants, PAL (50 fields a second), the unit voted as in a host (not forced)\n\n" );
+	// Arena 7.29 on this Mac sent 88,113,550 ms one minute after launch.
+	const ClockCase cases[] = {
+		{ "milliseconds from 88,113.55 s, three draws in a burst", true, 88113.55, { 0.0, 0.0004, 0.0008 }, false },
+		{ "milliseconds from 88,113.55 s, the repeats late in the frame", true, 88113.55, { 0.0, 0.0155, 0.0160 }, false },
+		{ "milliseconds from 88,113.55 s, one instant held and drawn for 10 s", true, 88113.55, { 0.0, 0.0004, 0.0008 }, true },
+		{ "seconds from 0, the repeats late in the frame", false, 0.0, { 0.0, 0.0155, 0.0160 }, false },
+	};
+	for( const ClockCase& c : cases )
+	{
+		const ClockOutcome o = measureClock( c, false );
+		Check( o.Pass( c.millis ), describe( c, o ) );
+	}
+	std::printf( "\n  negative control -- must FAIL:\n" );
+	const ClockOutcome o = measureClock( cases[ 1 ], true );
+	Check( !o.Pass( true ), "the wall time read since the last call only (the old vote) is caught: " + describe( cases[ 1 ], o ) );
+	return failures == 0 ? 0 : 1;
+}
+
+//---------------------------------------------------------------------------
 // --out
 //---------------------------------------------------------------------------
 int runOut( const std::string& path, int w, int h, int frames,
@@ -1672,7 +2199,9 @@ int main( int argc, char** argv )
 		{ "--names", runNames },   { "--list", runList },       { "--copper", runCopper },
 		{ "--line", runLine },     { "--bitplanes", runBitplanes }, { "--fields", runFields },
 		{ "--replay", runReplay }, { "--palette", runPalette }, { "--scroll", runScroll },
-		{ "--scaling", runScaling }, { "--bench", runBench },
+		{ "--scaling", runScaling }, { "--bench", runBench },   { "--diag", runDiag },
+		{ "--glstate", runGLState }, { "--clock", runClock },
+		{ "--repeats", runRepeats },
 	};
 
 	for( int a = 1; a < argc; ++a )
@@ -1727,7 +2256,8 @@ int main( int argc, char** argv )
 		return runOut( out, w, h, frames, sets, text );
 
 	std::printf( "usage: cptest --names | --list | --copper | --line | --bitplanes | --fields\n"
-				 "              --replay | --palette | --scroll | --scaling | --bench\n"
+				 "              --replay | --palette | --scroll | --scaling | --repeats | --clock\n"
+				 "              --glstate | --diag | --bench\n"
 				 "       cptest --out f.png [--size WxH] [--frames N] [--text T] [--set Name=value ...]\n"
 				 "       cptest --pipe [--size WxH | --width W --height H] [--fps N] [--frames N]\n"
 				 "              [--script cues.txt] [--text T] [--set Name=value ...]   raw RGBA on stdout\n" );

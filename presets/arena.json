@@ -1,0 +1,164 @@
+{
+  "SW Copperlist": {
+    "kind": "source",
+    "uid": "CP01",
+    "keep": [
+      "Standard",
+      "Scaling",
+      "Pixel Aspect",
+      "Background"
+    ],
+    "presets": [
+      {
+        "name": "Rainbow Bars",
+        "params": {
+          "Scroll Speed": 2,
+          "Wave Height": 0.15,
+          "Wave Length": 0.55,
+          "Colour Cycle": 0.25,
+          "Bar Count": 8,
+          "Bar Height": 28,
+          "Bar Speed": 0.3,
+          "Bar Wave": 0,
+          "Bar Palette": "Rainbow",
+          "Star Count": 0,
+          "Star Speed": 1,
+          "Layers": 3,
+          "Cube On": false,
+          "Cube Size": 0.6,
+          "Spin X": 0.62,
+          "Spin Y": 0.7,
+          "Filled": false,
+          "Bob Count": 0,
+          "Bob Path": "Lissajous",
+          "Bitplanes": 5
+        }
+      },
+      {
+        "name": "Fire Wave",
+        "params": {
+          "Scroll Speed": 3,
+          "Wave Height": 0.6,
+          "Wave Length": 0.5,
+          "Colour Cycle": 0.5,
+          "Bar Count": 6,
+          "Bar Height": 24,
+          "Bar Speed": 0.5,
+          "Bar Wave": 0.6,
+          "Bar Palette": "Fire",
+          "Star Count": 24,
+          "Star Speed": 1,
+          "Layers": 2,
+          "Cube On": false,
+          "Cube Size": 0.6,
+          "Spin X": 0.62,
+          "Spin Y": 0.7,
+          "Filled": false,
+          "Bob Count": 0,
+          "Bob Path": "Lissajous",
+          "Bitplanes": 5
+        }
+      },
+      {
+        "name": "Ice Cube",
+        "params": {
+          "Scroll Speed": 2,
+          "Wave Height": 0.3,
+          "Wave Length": 0.6,
+          "Colour Cycle": 0.25,
+          "Bar Count": 4,
+          "Bar Height": 16,
+          "Bar Speed": 0.25,
+          "Bar Wave": 0,
+          "Bar Palette": "Ice",
+          "Star Count": 48,
+          "Star Speed": 1,
+          "Layers": 3,
+          "Cube On": true,
+          "Cube Size": 1.0,
+          "Spin X": 0.7,
+          "Spin Y": 0.75,
+          "Filled": true,
+          "Bob Count": 0,
+          "Bob Path": "Lissajous",
+          "Bitplanes": 5
+        }
+      },
+      {
+        "name": "Starfield",
+        "params": {
+          "Scroll Speed": 4,
+          "Wave Height": 0,
+          "Wave Length": 0.55,
+          "Colour Cycle": 0,
+          "Bar Count": 2,
+          "Bar Height": 10,
+          "Bar Speed": 0.2,
+          "Bar Wave": 0,
+          "Bar Palette": "Mono",
+          "Star Count": 64,
+          "Star Speed": 3,
+          "Layers": 3,
+          "Cube On": false,
+          "Cube Size": 0.6,
+          "Spin X": 0.62,
+          "Spin Y": 0.7,
+          "Filled": false,
+          "Bob Count": 12,
+          "Bob Path": "Circle",
+          "Bitplanes": 5
+        }
+      },
+      {
+        "name": "Bob Chain",
+        "params": {
+          "Scroll Speed": 2,
+          "Wave Height": 0.4,
+          "Wave Length": 0.55,
+          "Colour Cycle": 0.25,
+          "Bar Count": 5,
+          "Bar Height": 18,
+          "Bar Speed": 0.35,
+          "Bar Wave": 0.25,
+          "Bar Palette": "Rainbow",
+          "Star Count": 40,
+          "Star Speed": 1,
+          "Layers": 3,
+          "Cube On": true,
+          "Cube Size": 0.45,
+          "Spin X": 0.62,
+          "Spin Y": 0.7,
+          "Filled": false,
+          "Bob Count": 16,
+          "Bob Path": "Figure Eight",
+          "Bitplanes": 5
+        }
+      },
+      {
+        "name": "One Plane",
+        "params": {
+          "Scroll Speed": 1,
+          "Wave Height": 0.25,
+          "Wave Length": 0.7,
+          "Colour Cycle": 0,
+          "Bar Count": 3,
+          "Bar Height": 12,
+          "Bar Speed": 0.2,
+          "Bar Wave": 0,
+          "Bar Palette": "Mono",
+          "Star Count": 32,
+          "Star Speed": 2,
+          "Layers": 1,
+          "Cube On": false,
+          "Cube Size": 0.6,
+          "Spin X": 0.62,
+          "Spin Y": 0.7,
+          "Filled": false,
+          "Bob Count": 0,
+          "Bob Path": "Lissajous",
+          "Bitplanes": 1
+        }
+      }
+    ]
+  }
+}

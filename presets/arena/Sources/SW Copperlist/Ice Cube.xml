@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<Preset name="Ice Cube" uniqueId="CP01" className="SW Copperlist">
+  <versionInfo name="Resolume Arena" majorVersion="7" minorVersion="29" microVersion="0" revision="33052"/>
+  <VideoSource storage="0" name="VideoSource" type="GeneratorVideoSource">
+    <RenderPass name="SW Copperlist" type="FFGLGenerator" uniqueTypeId="CP01" uniqueId="8123653348391" baseType="Generator">
+      <Params name="Params">
+        <ParamRange name="Scroll Speed" T="DOUBLE" default="2" value="2">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Wave Height" T="DOUBLE" default="0.4000000059604645" value="0.3">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Wave Length" T="DOUBLE" default="0.550000011920929" value="0.6">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Colour Cycle" T="DOUBLE" default="0.25" value="0.25">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Bar Count" T="DOUBLE" default="5" value="4">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Bar Height" T="DOUBLE" default="18" value="16">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Bar Speed" T="DOUBLE" default="0.3499999940395355" value="0.25">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Bar Wave" T="DOUBLE" default="0" value="0">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Bar Palette" T="FLOAT" default="0" value="2" storeChoices="0"/>
+        <ParamRange name="Star Count" T="DOUBLE" default="40" value="48">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Star Speed" T="DOUBLE" default="1" value="1">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Layers" T="DOUBLE" default="3" value="3">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <Param name="Cube On" T="BOOL" default="1" value="1"/>
+        <ParamRange name="Cube Size" T="DOUBLE" default="0.6000000238418579" value="1">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Spin X" T="DOUBLE" default="0.6200000047683716" value="0.7">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Spin Y" T="DOUBLE" default="0.699999988079071" value="0.75">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <Param name="Filled" T="BOOL" default="0" value="1"/>
+        <ParamRange name="Bob Count" T="DOUBLE" default="8" value="0">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Bob Path" T="FLOAT" default="0" value="0" storeChoices="0"/>
+        <ParamRange name="Bitplanes" T="DOUBLE" default="5" value="5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+      </Params>
+      <FFGLPlugin name="FFGLPlugin" uniqueId="CP01"/>
+    </RenderPass>
+  </VideoSource>
+</Preset>

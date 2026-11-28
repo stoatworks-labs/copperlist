@@ -1,11 +1,14 @@
 #include "Copperlist.h"
 
+#include "ArenaPresets.h"
+
 #include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
 
 #include "Diag.h"
+#include "GLState.h"
 
 namespace copperlist
 {
@@ -33,6 +36,18 @@ int ToOption( float v, int count )
 					  ? static_cast< int >( v * static_cast< float >( count - 1 ) + 0.5f )
 					  : static_cast< int >( v + 0.5f );
 	return std::min( std::max( i, 0 ), count - 1 );
+}
+} // namespace
+
+namespace
+{
+// The preset installer logs once, from the first constructor in Resolume, which
+// can come before InitGL has opened the log: open it here (idempotent, and
+// mkdir(2) rather than a shell) rather than lose the line.
+void presetLog( const std::string& message )
+{
+	copperlist::diag::init();
+	copperlist::diag::info( message );
 }
 } // namespace
 
@@ -129,6 +144,10 @@ CopperlistPlugin::CopperlistPlugin()
 			SetParamInfo( aboutId++, b.label, FF_TYPE_EVENT, false );
 	}
 	group( PT_ABOUT_TEXT, PT_COUNT_ - 1, "About" );
+
+	// Resolume's own preset menu: write the bundled presets into its preset
+	// folder before Arena reads it. Once per process; nothing outside Resolume.
+	stoatworks::arena_presets::installBundled( &presetLog );
 }
 
 FFResult CopperlistPlugin::InitGL( const FFGLViewportStruct* vp )
@@ -319,7 +338,9 @@ bool CopperlistPlugin::Advance( double seconds )
 	mCycle.Rate( CycleRateQ8( mParams[ PT_FONT_CYCLE ] ), anchor );
 
 	mFieldsRun = 0;
-	if( mHaveField && field == mLastField && !mDirty )
+	// Resolume draws each instant two or more times at one host time; a
+	// repeat lands on the field already run and runs nothing (`--repeats`).
+	if( mHaveField && field == mLastField && !mDirty && !debugRerunRepeats )
 		return false;
 
 	int64_t first = field;
@@ -352,6 +373,9 @@ FFResult CopperlistPlugin::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 
 	const bool advanced = Tick();
 	diag::stateChanged( mTag + "clock", mTag + "host clock is " + mClock.Unit() );
+
+	// Everything the upload and the draw touch goes back as the host had it.
+	const HostGLState hostState( !debugLeakGLState );
 	if( advanced || !mUploaded )
 	{
 		mRenderer.Upload( mChip.Picture(), mChip.PictureWidth(), mChip.PictureHeight() );

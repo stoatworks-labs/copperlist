@@ -28,6 +28,18 @@
     neither does not vote at all. Several frames must agree before it locks, so
     one odd frame -- the first after a seek -- cannot decide it alone.
 
+    **Resolume draws each instant two or more times** (preview, output,
+    thumbnails) with the same host time, so "how much real time passed" has two
+    readings: since the last call, and since the first draw of the previous
+    instant. Only the first used to be read, and when the repeats sit late in
+    the frame it is a sliver of it -- 16.7 ms of host time over 0.7 ms of wall
+    reads 25,000 and votes for nothing -- so the unit was never decided, the
+    plugin stayed on the wall clock, the preview and output landed on different
+    fields, and the picture jumped whenever a fourth vote finally landed. A host
+    that held one instant for ten seconds while drawing it is the opposite case,
+    so a step votes milliseconds if either reading says so, else seconds if
+    either says that. `cptest --clock`.
+
     Until it is settled, and for a host that never calls `SetTime`, the real
     clock is used: wrong in origin, right in rate.
 */
@@ -53,6 +65,15 @@ public:
 	/// Resolume does -- including at Resolume's measured ~499 million ms.
 	void ForceMilliseconds() { mScale = 0.001; mForced = true; }
 
+	/// Stand in for `steady_clock`, for the harness to lay draws out in wall
+	/// time the way a host does. Negative: the real clock.
+	void SetWallForTest( double seconds ) { mTestWall = seconds; }
+
+	/// The negative control for `cptest --clock`: read the wall time since
+	/// the last call only, as this did before, and repeats late in the frame
+	/// never vote.
+	bool debugLastCallOnly = false;
+
 private:
 	static constexpr int kVotesNeeded = 4;
 
@@ -60,7 +81,9 @@ private:
 	double mSeconds      = 0.0;
 	double mWallStart    = -1.0;
 	double mLastRaw      = -1.0;
-	double mLastWall     = -1.0;
+	double mLastWall     = -1.0;///< the last call
+	double mFirstWall    = -1.0;///< the first call that saw mLastRaw
+	double mTestWall     = -1.0;
 	int    mSecondsVotes = 0;
 	int    mMillisVotes  = 0;
 	bool   mForced       = false;

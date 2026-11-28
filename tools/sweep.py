@@ -44,10 +44,12 @@ which always leaves side bars at 16:9.
 it is a string, and `--list` says so.
 """
 import argparse
+import atexit
 import concurrent.futures
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -55,7 +57,10 @@ import zlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BIN = str(ROOT / "build" / "cptest")
+# Two renders a control, gone at exit: verify.sh sweeps twice a run, and the
+# folders used to stay in $TMPDIR, fifty PNGs each.
 SCRATCH = tempfile.mkdtemp(prefix="cpsweep")
+atexit.register(shutil.rmtree, SCRATCH, True)
 
 WIDTH, HEIGHT = 480, 270
 FRAMES = 30

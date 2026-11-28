@@ -92,6 +92,7 @@ void Renderer::Upload( const std::vector< uint8_t >& rgba, int width, int height
 {
 	if( !mReady || rgba.size() < static_cast< size_t >( width ) * static_cast< size_t >( height ) * 4u )
 		return;
+	glActiveTexture( GL_TEXTURE0 );
 	glBindTexture( GL_TEXTURE_2D, mTexture );
 	glPixelStorei( GL_UNPACK_ALIGNMENT, 1 );
 	if( width != mTexW || height != mTexH )
@@ -137,8 +138,8 @@ void Renderer::Draw( const Layout& l, GLuint hostFBO )
 	glBindVertexArray( mVao );
 	glDrawArrays( GL_TRIANGLES, 0, 3 );
 
-	// Hand the context back: the scoped bindings clear rather than restore,
-	// so this is done by hand.
+	// Unbound here; ProcessOpenGL's HostGLState then puts the host's own
+	// bindings back, which is not the same thing as 0.
 	glBindVertexArray( 0 );
 	glBindTexture( GL_TEXTURE_2D, 0 );
 	glUseProgram( 0 );

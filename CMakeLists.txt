@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.15)
 
 project(Copperlist
-    VERSION 0.1.0
+    VERSION 0.1.1
     LANGUAGES CXX
 )
 
@@ -76,6 +76,7 @@ add_library(copperlist_core OBJECT
     source/Diag.cpp
     source/Clock.h
     source/Clock.cpp
+    source/GLState.h
     source/chip/Chipset.h
     source/chip/Chipset.cpp
     source/demo/Tables.h
@@ -89,12 +90,21 @@ add_library(copperlist_core OBJECT
     source/Render.cpp
     source/Copperlist.h
     source/Copperlist.cpp
+    source/ArenaPresets.h
+    source/ArenaPresets.cpp
 )
 
 target_include_directories(copperlist_core PUBLIC source)
 target_link_libraries(copperlist_core PUBLIC ffgl::sdk)
 target_compile_definitions(copperlist_core PUBLIC COPPERLIST_VERSION="${PROJECT_VERSION}")
 set_target_properties(copperlist_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+# Arena-native presets (presets/arena/**.xml, built by arena_presets.py),
+# written into Resolume's preset folder on first load under a ledger keyed by
+# CP01. See source/ArenaPresets.h.
+# Anywhere but Resolume it writes nothing.
+include(cmake/ArenaPresets.cmake)
+arena_presets_embed(copperlist_core "${CMAKE_CURRENT_SOURCE_DIR}/presets/arena" CP01)
 
 find_package(Threads REQUIRED)
 target_link_libraries(copperlist_core PUBLIC Threads::Threads)
@@ -170,7 +180,7 @@ if(COPPERLIST_BUILD_TOOLS AND APPLE)
     target_link_libraries(cptest PRIVATE copperlist_core "-framework OpenGL" z)
     target_compile_options(cptest PRIVATE -Wno-deprecated-declarations)
 
-    foreach(check names copper line bitplanes fields replay palette scroll scaling)
+    foreach(check names copper line bitplanes fields replay palette scroll scaling repeats clock glstate diag)
         add_test(NAME ${check} COMMAND cptest --${check})
     endforeach()
 endif()
