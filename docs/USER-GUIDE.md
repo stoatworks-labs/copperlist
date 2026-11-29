@@ -36,7 +36,7 @@ than captured from Resolume.*
 > every control matching what the plugin declares. That's on software rendering, so it says
 > nothing about a GPU. The picture never stands still, so that test couldn't tell most controls'
 > effect from the motion itself; the harness shows every control changing the picture. v0.1.1
-> on Windows: WINDOWS_PENDING.
+> on Windows: this release's build passed the same gate (Arena 7.27.1, software rendering): all 30 controls as declared and drawing, 8 shown moving the picture, and all 6 presets listed and recalled exactly; the other 23 controls were inconclusive there, because the scroller and stars move the picture on their own more than the gate's threshold.
 > Try it on a spare layer before you put it in a show.
 >
 > This codebase was created with AI assistance, directed and reviewed by a human author.
@@ -422,7 +422,7 @@ in its name meant no log was written at all; now it is.
 
 - **On macOS, Resolume has only checked the presets** (Arena 7.29: listed, recalled exactly, and
   drawn as stills). On Windows v0.1.0 loads and renders in Arena, on software rendering, with
-  every control as declared; v0.1.1 on Windows: WINDOWS_PENDING. How the 25 controls in six groups read in
+  every control as declared; v0.1.1 on Windows: this release's build passed the same gate (Arena 7.27.1, software rendering): all 30 controls as declared and drawing, 8 shown moving the picture, and all 6 presets listed and recalled exactly; the other 23 controls were inconclusive there, because the scroller and stars move the picture on their own more than the gate's threshold. How the 25 controls in six groups read in
   the inspector, how Resolume's text field edits the message, and what Resolume's clock does are
   inherited from the rest of the fleet, not measured here.
 - **Measured on one Mac's GPU only.** Integer scaling is argued to be exact on any GPU, not

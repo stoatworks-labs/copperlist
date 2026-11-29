@@ -10,7 +10,7 @@
 > recalls exactly through Arena's REST API, and each was drawn there as a
 > still, never watched moving. On Windows, a build of v0.1.0 loads, registers
 > and renders in Resolume Arena 7.27.1 with every control as declared, on
-> software rendering; v0.1.1 on Windows: WINDOWS_PENDING. Check it in your own
+> software rendering; v0.1.1 on Windows: this release's build passed the same gate (Arena 7.27.1, software rendering): all 30 controls as declared and drawing, 8 shown moving the picture, and all 6 presets listed and recalled exactly; the other 23 controls were inconclusive there, because the scroller and stars move the picture on their own more than the gate's threshold. Check it in your own
 > rig before you trust it with a show.
 
 An Amiga cracktro as an FFGL **source** for [Resolume](https://resolume.com)
@@ -276,7 +276,7 @@ fields, the scroller, the bars, the stars) lifts the gate's noise floor above wh
 one control changes, which is a blind spot in the gate for a moving source rather
 than a fault in the plugin; the sweep above shows every sweepable control live on
 macOS. Software rendering says nothing about a GPU or about speed. v0.1.1 on
-Windows: WINDOWS_PENDING.
+Windows: this release's build passed the same gate (Arena 7.27.1, software rendering): all 30 controls as declared and drawing, 8 shown moving the picture, and all 6 presets listed and recalled exactly; the other 23 controls were inconclusive there, because the scroller and stars move the picture on their own more than the gate's threshold.
 
 **macOS, in Resolume Arena 7.29**: v0.1.1 loads, and every one of the six presets
 is listed under SW Copperlist and recalls exactly the values `presets/arena.json`

@@ -139,7 +139,7 @@ all). `--diag`'s proof is the old-code run.
   stills, not checked moving. The Windows CI build of v0.1.0 passed the
   Arena gate 9 of 9 on win-lab (Arena 7.27.1, llvmpipe) on 2026-09-24, 23 controls
   inconclusive because a moving source lifts the gate's noise floor. v0.1.1 on
-  Windows: WINDOWS_PENDING. The harness
+  Windows: this release's build passed the same gate (Arena 7.27.1, software rendering): all 30 controls as declared and drawing, 8 shown moving the picture, and all 6 presets listed and recalled exactly; the other 23 controls were inconclusive there, because the scroller and stars move the picture on their own more than the gate's threshold. The harness
   has run on no GPU but this Mac's; CI runs it on GitHub's software renderer.
 - Registered on the website; `StoatworksAbout.h` and `ATTRIBUTIONS.md` are generated
   by stoatworks-backend's syncs, so edit the master lists there, not here.

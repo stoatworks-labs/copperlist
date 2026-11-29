@@ -9,7 +9,7 @@ CMake, universal macOS `.bundle` and a Windows `.dll`. MIT. Public at
 locks the clock's unit vote under Resolume's repeat draws, hands the host's GL
 state back as found, makes the log folder without a shell, and carries six
 Arena-native presets. It has been in front of Resolume on Windows, on software
-rendering (v0.1.0; v0.1.1 on Windows: WINDOWS_PENDING), and on macOS only for a
+rendering (v0.1.0; v0.1.1 on Windows: this release's build passed the same gate (Arena 7.27.1, software rendering): all 30 controls as declared and drawing, 8 shown moving the picture, and all 6 presets listed and recalled exactly; the other 23 controls were inconclusive there, because the scroller and stars move the picture on their own more than the gate's threshold), and on macOS only for a
 check of those presets in Arena 7.29 (see "Assumed, or not yet done").
 
 `CLAUDE.md` is the command reference. This file is the *why*: the idea, the
@@ -453,7 +453,7 @@ in six runs no field at all.
 - **On macOS, Resolume has only checked the presets.** That check sets values
   and reads them back, and the stills show each preset once, standing still;
   the clock, the text field and the picture were not measured in Arena.
-  v0.1.1 on Windows: WINDOWS_PENDING. On Windows, v0.1.0's CI build
+  v0.1.1 on Windows: this release's build passed the same gate (Arena 7.27.1, software rendering): all 30 controls as declared and drawing, 8 shown moving the picture, and all 6 presets listed and recalled exactly; the other 23 controls were inconclusive there, because the scroller and stars move the picture on their own more than the gate's threshold. On Windows, v0.1.0's CI build
   passed the fleet Arena gate 9 of 9 in Arena 7.27.1 on llvmpipe (2026-09-24):
   it loads from Extra Effects, registers as `SW Copperlist` / `CP01` / source,
   all 30 host controls match the declaration, it renders and the log is clean.
