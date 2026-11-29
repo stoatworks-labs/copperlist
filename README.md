@@ -5,11 +5,13 @@
 > rather than asserted: an offline harness drives the real plugin class, reads the
 > emulated chip's own memory and picture, then checks the rendered output headlessly
 > at two rasters. Every number, from the copper's four-pixel grid to the blitter's
-> lines against Bresenham, is under [Status](#status). Copperlist itself has
-> **never been loaded into Resolume on macOS**. On Windows, a build of v0.1.0
-> loads, registers and renders in Resolume Arena 7.27.1 with every control as
-> declared, on software rendering. Check it in your own rig before you trust it
-> with a show.
+> lines against Bresenham, is under [Status](#status). On macOS, **Resolume
+> has only checked its presets**: in Arena 7.29 all six are listed and each
+> recalls exactly through Arena's REST API, and each was drawn there as a
+> still, never watched moving. On Windows, a build of v0.1.0 loads, registers
+> and renders in Resolume Arena 7.27.1 with every control as declared, on
+> software rendering; v0.1.1 on Windows: WINDOWS_PENDING. Check it in your own
+> rig before you trust it with a show.
 
 An Amiga cracktro as an FFGL **source** for [Resolume](https://resolume.com)
 Arena and Avenue. It's written against an emulation of the chips that made
@@ -143,6 +145,35 @@ Every scene can be switched off with the control that already says how many
 there are: an empty Text, Bar Count 0, Star Count 0, Bob Count 0, Colour Cycle
 0, Cube On off.
 
+## Presets in Resolume's preset menu
+
+From v0.1.1, Resolume's own preset menu (the dropdown at the top of the
+source's panel) has six for SW Copperlist. Copperlist has no Preset control of
+its own, so all six live only in that menu:
+
+- **Rainbow Bars**: eight tall Rainbow bars across the full width and a gently
+  waving scroller, with no stars, cube or bobs.
+- **Fire Wave**: six Fire bars swinging on the copper's grid under a deep, fast
+  sine scroller, with two layers of stars.
+- **Ice Cube**: a big filled cube spinning over four Ice bars and a dense
+  three-layer starfield.
+- **Starfield**: 64 fast stars a layer, twelve bobs on a circle, a flat fast
+  scroller and two thin Mono bars.
+- **Bob Chain**: sixteen bobs on a figure eight round a small wireframe cube,
+  over five waving Rainbow bars and the stars.
+- **One Plane**: one bitplane, so only a one-colour scroller is left over three
+  Mono bars and a single layer of stars.
+
+There's nothing to install: the first time Arena or Avenue loads the source, it
+writes them into `Documents/Resolume Arena/Presets/Sources/SW Copperlist/`
+(Avenue's own folder in Avenue) before Resolume reads that folder. Loaded
+anywhere but Resolume, it writes nothing. They set all twenty look controls,
+and leave the Text, Standard, Scaling, Pixel Aspect and Background alone: your
+message, and how the screen sits in your composition. Copperlist only replaces
+a preset it wrote and you haven't changed: edit one and yours stays, delete one
+and it stays gone. Delete the `SW Copperlist` folder to get all six back, or
+set `STOATWORKS_ARENA_PRESETS=off` to stop it writing anything.
+
 ## Build
 
     git submodule update --init --recursive
@@ -153,7 +184,7 @@ The macOS build is universal (arm64 + x86_64) by default; add
 `-DCMAKE_OSX_ARCHITECTURES=arm64` for a faster dev build. Windows needs GLEW
 from vcpkg (`vcpkg.json`). The bundle goes in Resolume's **Extra Effects**
 folder; `cmake --install build` puts it in `~/Documents/Resolume Arena/Extra
-Effects` (untested, since nothing here has been in front of Resolume on a Mac).
+Effects` (untested: this repo's own workflow never runs it).
 
 ## Building and testing
 
@@ -170,6 +201,10 @@ chip's memory and picture directly.
     ./build/cptest --palette                every channel a multiple of 17
     ./build/cptest --scroll                 whole-pixel scrolling, by exact match
     ./build/cptest --scaling                the output IS the chip's picture
+    ./build/cptest --repeats                three draws at one host time are the one draw
+    ./build/cptest --clock                  the clock's unit voted from Resolume-like draws
+    ./build/cptest --glstate                the host's GL state comes back as handed over
+    ./build/cptest --diag                   quick constructor, log folder without a shell (alone)
     ./build/cptest --bench                  ms per field, and per frame at 720p-4K
     ./build/cptest --pipe --script cues.txt raw RGBA frames out (filming, not a check)
     python3 tools/sweep.py                  no control is silently dead
@@ -179,14 +214,32 @@ The chip's claims are measured in chip RAM and in the chip's own picture, with
 no rasteriser involved. The output checks run at **1280×720 and 320×180**, and
 every assertion is exact (a texel for a pixel, a whole-pixel shift, a byte
 comparison), with every tolerance that isn't zero derived and written down.
-Every check carries a **negative control**: the model nudged one way, and the
-check required to fail on it. [AGENTS.md](AGENTS.md) lists every number and where it
-comes from.
+Every check but `--diag` carries a **negative control**: the model nudged one
+way, and the check required to fail on it. `--diag`'s proof is the run against
+v0.1.0's code, which failed it. [AGENTS.md](AGENTS.md) lists every number and
+where it comes from.
+
+The presets in Resolume's menu are written down by hand in
+`presets/arena.json`. `arena_presets.py build .`, from the fleet's preset kit
+(stoatworks-backend/resolume-presets), turns that into the XML under
+`presets/arena/`, which is committed and compiled into the plugin, and
+`tools/verify.sh` checks the XML is still what the JSON says.
 
 ## Status
 
-**v0.1.0, and still early days.** Verified by measurement on an Apple
-M4 Max, macOS 26.4.1, 2026-09-23:
+**v0.1.1, and still early days.** v0.1.1 adds the presets above, and:
+
+- Copperlist now writes its log even when your user folder's name has an
+  apostrophe in it, and loading it no longer holds up Resolume for several
+  milliseconds.
+- It hands Resolume's drawing settings back exactly as it found them, so it
+  can't upset whatever Resolume draws next.
+- It locks onto Resolume's clock even when the clip is also being drawn for a
+  preview. Before, it could run on its own clock, show different moments in
+  the preview and the output, and jump when it finally locked on.
+
+Verified by measurement on an Apple M4 Max, macOS 26.4.1, 2026-09-23, for
+v0.1.0, with the rows marked v0.1.1 added for this release:
 
 | Check | Result |
 | --- | --- |
@@ -200,7 +253,12 @@ M4 Max, macOS 26.4.1, 2026-09-23:
 | Palette | every channel of **17.6 million output pixels** a multiple of 17, Integer and Fit, both rasters, 55 colours in use |
 | Scroll | between consecutive fields **exactly one** whole-pixel shift reproduces the picture (−3 at Scroll Speed 3; −6 at ×2); with the wave on, **222 of 222** columns are the flat column moved by whole lines |
 | Scaling | Integer output is the chip's picture **bit for bit** under all three Backgrounds at both rasters; Fit is **texel for texel**; the PAL rectangle measures **936 × 720** against 935.68 × 720 |
-| Negative controls | a one-clock MOVE, an odd copper wake-up, a line decision term off by 2, a display ignoring BPLCON0, a float clock, a bare floor, a scroller that keeps its own position, 8-bit gradients and Fit Smooth are **each rejected** |
+| Repeat draws (v0.1.1) | 90 frames at 60 fps on Arena's millisecond clock, drawn once and then three times each at the same host time: all **270** draws **byte-identical** to their frame, and **75** fields run against 75 |
+| Clock unit (v0.1.1) | a 60 fps host for 120 instants, the unit voted as a host votes it, with Resolume's repeat draws late in the frame (milliseconds and seconds), in a burst and held: all four cases **decide at instant 4**, and **0** draws off the host's field. v0.1.0 never decided in the late-repeat cases and showed preview and output on different fields in 80 of 120 instants |
+| GL state (v0.1.1) | nine host frames drawn twice each, the Standard changed at frame 6, under a host's own state: **0** things not put back, **0** pictures wrong, **0** GL errors at both rasters. v0.1.0: 144 things not put back per raster, 18 of 18 pictures wrong, 9 GL errors |
+| Log (v0.1.1) | with a quote, double quotes and a dollar in the log folder's path, the folder is made and written in **0.9–1.25 ms** (bound 3 ms). v0.1.0 never made it |
+| Negative controls | a one-clock MOVE, an odd copper wake-up, a line decision term off by 2, a display ignoring BPLCON0, a float clock, a bare floor, a scroller that keeps its own position, 8-bit gradients and Fit Smooth are **each rejected**; from v0.1.1 so are a repeat draw that runs its field again, a clock vote that reads only the wall time since the last call, and a draw that sets up its own GL state but doesn't put the host's back |
+| Arena presets (v0.1.1) | the preset XML compiled into the plugin is exactly what `presets/arena.json` says |
 | Mutation test | one character of the shipped GLSL (`+ 1` → `+ 0` in the texel fetch) fails **`--scaling` (8 assertions) and `--scroll` (2)** |
 | No dead controls | all **24** sweepable parameters change the picture, at 480×270 and at 320×180 |
 | macOS binary | universal (`x86_64 arm64`), exports `plugMain`, ad-hoc signs |
@@ -217,10 +275,16 @@ default, it renders, and Arena's log stays clean: 9 of 9 of the fleet gate's che
 fields, the scroller, the bars, the stars) lifts the gate's noise floor above what
 one control changes, which is a blind spot in the gate for a moving source rather
 than a fault in the plugin; the sweep above shows every sweepable control live on
-macOS. Software rendering says nothing about a GPU or about speed.
+macOS. Software rendering says nothing about a GPU or about speed. v0.1.1 on
+Windows: WINDOWS_PENDING.
 
-**Not done.** Copperlist has **never been loaded into Resolume on macOS**, so the
-host clock's unit, the text parameter's editing and the look at a real composition
+**macOS, in Resolume Arena 7.29**: v0.1.1 loads, and every one of the six presets
+is listed under SW Copperlist and recalls exactly the values `presets/arena.json`
+asks for, read back through Arena's REST API. Each was drawn there as a still; none
+was watched moving.
+
+**Not done.** On macOS, **Resolume has only checked the presets**, so the host
+clock's unit, the text parameter's editing and the look at a real composition
 size are all inherited assumptions. Every number above is this Mac's. CI runs the
 suites and the sweep on GitHub's GPU-less macOS runner, on Apple's software renderer,
 and the plugin has rendered on **llvmpipe** in Arena, but only the gate's checks were

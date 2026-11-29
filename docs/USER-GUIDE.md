@@ -18,7 +18,7 @@ swapping.
 bars running on into the border). Rendered by the plugin's own offline harness (`cptest`) rather
 than captured from Resolume.*
 
-> **Before you rely on this:** it's out at **v0.1.0**, and still early days. The chipset is
+> **Before you rely on this:** it's out at **v0.1.1**, and still early days. The chipset is
 > measured rather than asserted, by a harness that drives the real plugin class and reads the
 > emulated chip's own memory and picture. On 8,544 bar lines every copper colour change lands on
 > the manual's four-pixel grid and none is closer than one MOVE (8 pixels). On 5,982 lines where
@@ -28,13 +28,15 @@ than captured from Resolume.*
 > 17.6 million output pixels is a multiple of 17, and a field reached by running is
 > byte-identical to the same field reached by a jump. All 24 controls that can be swept change
 > the picture.
-> It **hasn't been loaded into Resolume on macOS yet**. The one host it's run in there is the
-> fleet's own test host, `oxbow`, which instantiates it and reads **SW Copperlist / CP01 /
-> source**.
+> On a Mac, **Resolume has only checked its presets**: in Arena 7.29 all six are listed, each
+> one gives exactly the values it should, and each was drawn there as a still, but none has been
+> watched moving. Otherwise the one host it's run in on a Mac is the fleet's own test host,
+> `oxbow`, which instantiates it and reads **SW Copperlist / CP01 / source**.
 > On Windows, a build of v0.1.0 loads, registers and renders in Resolume Arena 7.27.1, with
 > every control matching what the plugin declares. That's on software rendering, so it says
 > nothing about a GPU. The picture never stands still, so that test couldn't tell most controls'
-> effect from the motion itself; the harness shows every control changing the picture.
+> effect from the motion itself; the harness shows every control changing the picture. v0.1.1
+> on Windows: WINDOWS_PENDING.
 > Try it on a spare layer before you put it in a show.
 >
 > This codebase was created with AI assistance, directed and reviewed by a human author.
@@ -82,6 +84,37 @@ Then:
 Every part can be switched off by the control that already says how many: an empty **Text**,
 **Bar Count** 0, **Star Count** 0, **Bob Count** 0, **Colour Cycle** 0. The cube, which has no
 count, has **Cube On**.
+
+---
+
+## Presets in Resolume's preset menu
+
+From v0.1.1, Resolume's own preset menu, the dropdown at the top of the source's panel, has six
+for SW Copperlist. Copperlist has no Preset control of its own, so all six live only in that
+menu:
+
+- **Rainbow Bars**: eight tall Rainbow bars across the full width and a gently waving scroller.
+  No stars, no cube, no bobs.
+- **Fire Wave**: six Fire bars swinging on the copper's grid (Bar Wave up), under a deep, fast
+  sine scroller with faster colour cycling, and two layers of stars.
+- **Ice Cube**: a big filled cube, spinning a little faster, over four Ice bars and 48 stars a
+  layer.
+- **Starfield**: 64 stars a layer at three times the speed, twelve bobs on a circle, a flat,
+  fast scroller and two thin Mono bars.
+- **Bob Chain**: sixteen bobs on a figure eight round a small wireframe cube, over five Rainbow
+  bars with a little Bar Wave, and the stars.
+- **One Plane**: **Bitplanes** at 1, so only a one-colour scroller is left over three Mono bars
+  and a single layer of stars. The cube and the bobs need more planes than that.
+
+There's nothing to install. The first time Arena or Avenue loads the source, it writes them into
+`Documents/Resolume Arena/Presets/Sources/SW Copperlist/` (Avenue's own folder in Avenue)
+before Resolume reads that folder, so they're there on the first launch. Loaded anywhere but
+Resolume, it writes nothing. Each preset sets all twenty controls of the Text, Bars, Stars, Cube
+and Bobs groups and Bitplanes, and leaves the **Text** itself, **Standard**, **Scaling**, **Pixel
+Aspect** and **Background** where you put them: your message, and how the screen sits in your
+composition. Copperlist only replaces a preset it wrote and you haven't changed: edit one and
+yours stays, delete one and it stays gone. Delete the whole `SW Copperlist` folder to get all six
+back. Set `STOATWORKS_ARENA_PRESETS=off` to stop it writing anything.
 
 ---
 
@@ -136,6 +169,12 @@ For the first few frames after it loads, the plugin runs on its own steady clock
 measures whether the host counts time in seconds or milliseconds. Then it switches to the
 host's. Resolume is expected to send milliseconds, which is the fleet's measurement in other
 plugins, not this one's.
+
+Resolume draws each moment more than once, for the preview and the output. A second draw at the
+same time runs no field, so it's the same picture. Before v0.1.1, if those extra draws came late
+in the frame, the measurement could fail to settle: the plugin stayed on its own clock, showed
+different moments in the preview and the output, and jumped when it finally locked on. It now
+locks on after about four frames either way.
 
 ---
 
@@ -309,7 +348,9 @@ colour registers and the sprites, with a one-pixel ring of whatever colour the b
 edges.
 
 The GPU does only the last step: it puts that picture on the output at the scale Scaling asks
-for, and draws the border. A wrong colour or a wrong pixel is never a shader's doing.
+for, and draws the border. A wrong colour or a wrong pixel is never a shader's doing. From
+v0.1.1 it hands Resolume's drawing settings back exactly as it found them, so it can't upset
+whatever Resolume draws next.
 
 Randomness is an integer hash and trigonometry a fixed-point table, so nothing a position
 depends on is a float, and the picture is the same on every machine.
@@ -372,14 +413,16 @@ Windows  %LOCALAPPDATA%\copperlist\logs\copperlist.YYYY-MM-DD.log
 ```
 
 It records the GL vendor, renderer and version at load, whether the shader compiled, and what
-unit the host's clock turned out to arrive in.
+unit the host's clock turned out to arrive in. Before v0.1.1, a user folder with an apostrophe
+in its name meant no log was written at all; now it is.
 
 ---
 
 ## Known limits
 
-- **Not loaded into Resolume on macOS yet.** On Windows it loads and renders in Arena, on
-  software rendering, with every control as declared. How the 25 controls in six groups read in
+- **On macOS, Resolume has only checked the presets** (Arena 7.29: listed, recalled exactly, and
+  drawn as stills). On Windows v0.1.0 loads and renders in Arena, on software rendering, with
+  every control as declared; v0.1.1 on Windows: WINDOWS_PENDING. How the 25 controls in six groups read in
   the inspector, how Resolume's text field edits the message, and what Resolume's clock does are
   inherited from the rest of the fleet, not measured here.
 - **Measured on one Mac's GPU only.** Integer scaling is argued to be exact on any GPU, not
@@ -389,7 +432,8 @@ unit the host's clock turned out to arrive in.
 - **The Text parameter is the scroller's only switch**, and an empty message is the only way to
   turn the scroller off.
 - **The blitter is instantaneous**, and the demo doesn't race the beam. The picture is the same.
-- **No presets** and no OpenFX version.
+- **No Preset control** of its own, and no OpenFX version. The six presets are in Resolume's own
+  menu only (see *Presets in Resolume's preset menu*).
 
 ---
 

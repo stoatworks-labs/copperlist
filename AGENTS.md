@@ -5,9 +5,12 @@ Amiga cracktro — copper bars, a sine scroller, a three-layer starfield, a
 spinning cube, a chain of bobs, colour cycling — by **emulating the chips that
 drew them** and writing the demo against that emulation. C++17 + GLSL 4.10,
 CMake, universal macOS `.bundle` and a Windows `.dll`. MIT. Public at
-`github.com/stoatworks-labs/copperlist`, released as v0.1.0 on 2026-09-24; it
-has been in front of Resolume only on Windows, on software rendering (see
-"Assumed, or not yet done").
+`github.com/stoatworks-labs/copperlist`, released as v0.1.0 on 2026-09-24. v0.1.1
+locks the clock's unit vote under Resolume's repeat draws, hands the host's GL
+state back as found, makes the log folder without a shell, and carries six
+Arena-native presets. It has been in front of Resolume on Windows, on software
+rendering (v0.1.0; v0.1.1 on Windows: WINDOWS_PENDING), and on macOS only for a
+check of those presets in Arena 7.29 (see "Assumed, or not yet done").
 
 `CLAUDE.md` is the command reference. This file is the *why*: the idea, the
 manual's facts and where each came from, every number in the harness, the
@@ -145,6 +148,10 @@ checks speak for the screen.
 | `--scaling` Integer | **0** pixels differ from the chip's picture, three Backgrounds, both rasters | Output pixel (x, y) is texel floor((x − ox)/k) + 1, with a whole-pixel origin; outside the playfield the ring, black or transparent. |
 | `--scaling` Fit | **0** pixels that are not the texel their centre maps into | Allowance ±1e-3 texel at a boundary: the GPU computes (p − origin)/scale in float32, at most a few ULPs off, and at u ≤ 322 that is under 1e-4 texel. |
 | `--scaling` aspect | the opaque rectangle within **1 px** of 320·scaleX × 256·scaleY, and scaleX/scaleY = 1.0397 | Each edge of a rectangle is within half a pixel. Measured 936 × 720 against 935.68 × 720. |
+| `--repeats` (v0.1.1) | **270** draws byte-identical to their frame; **75** fields run against 75 | 90 frames at 60 fps from Arena's clock, in milliseconds as Arena sends it, drawn once each, then three times each at the same host time with SetTime before every draw. A guard, not a fix: every field is a pure function of its number, so a repeat at one host time runs nothing. Exact. |
+| `--clock` (v0.1.1) | all **4** cases decide at instant **4** (allowed: by 8) on the host's unit; **0** draws off the host's field | A 60 fps host for 120 instants, PAL, the unit voted as in a host, from 88,113.55 s (what Arena 7.29 on a Mac sent one minute after launch) or 0: three draws in a burst, the repeats late in the frame (0.0155 and 0.0160 s after the instant) in milliseconds and in seconds, and an instant held for 10 s. v0.1.0 never decided in the two late cases and put 80 of 120 instants on different fields in preview and output. |
+| `--glstate` (v0.1.1) | **0** things not put back, **0** pictures wrong, **0** GL errors, both rasters | Nine host frames, each drawn twice at the same time (the second without an upload), the Standard changed at frame 6 so the texture is made again: once with clean state, once with a host's own state round every draw (its own program, so "still bound" means something). The pictures must agree and the state come back. v0.1.0: 144 things not put back per raster, 18 of 18 pictures wrong, 9 GL errors. |
+| `--diag` (v0.1.1) | the log folder made and written in 0.9–1.25 ms | A quote, double quotes and a dollar in the folder's path, under `$TMPDIR`; bound 3,000 µs. Most of the millisecond is the C library loading the time zone for the line's timestamp. v0.1.0's constructor was already quick (60–109 µs), but InitGL's shell never made the folder and took 5.4–10.4 ms. Runs first, in a process of its own. |
 | `--bench` | not asserted | No threshold is worth asserting on somebody else's machine. |
 | sweep | every control changes ≥ 1 subpixel at 480×270 and 320×180 | See the traps for the three contexts it needs. |
 
@@ -163,6 +170,12 @@ checks speak for the screen.
 | `--palette` | Fit Smooth | 2.7 million pixels off: the claim is for the nearest modes |
 | `--scroll` | Fit Smooth at ×2.924 and ×0.731 | no whole-pixel shift reproduces the next field |
 | `--scaling` | Fit Smooth | 281,209 pixels are not a texel |
+| `--repeats` (v0.1.1) | a repeat draw runs its field again, as a per-call stepper would (`debugRerunRepeats`) | 269 of 270 draws differ |
+| `--clock` (v0.1.1) | the vote reads only the wall time since the last call (`Clock::debugLastCallOnly`), v0.1.0's rule | caught |
+| `--glstate` (v0.1.1) | the state set up for the draw but not put back (`debugLeakGLState`, `HostGLState( false )`) | 207 things not put back |
+
+`--diag` has no built-in negative control; its proof is the run against v0.1.0's
+code, which failed it.
 
 **Mutation test, run on the committed tree (2026-09-23).** One character of the
 shipped GLSL — in the nearest fetch, `texelAt( ivec2( floor( u ) ) + 1 )`
@@ -252,6 +265,35 @@ letterbox at all; swept under Fit.
 **"Font Colour Cycle" is 17 characters**, one past FFGL's name field, which
 the host truncates silently. `--names` caught it; it is "Colour Cycle".
 
+**The clock's vote has to read the instant, not the call (v0.1.0).** The unit
+vote compared host time against the wall time since the previous call. When
+Resolume's repeat draws of an instant sit late in the frame, the next instant's
+first call comes 0.7 ms of wall after the last repeat while the host has moved
+16.7 ms: a ratio of 25,000, which is neither unit, so no vote was cast. The
+plugin stayed on its own clock, preview and output showed different fields, and
+the picture jumped when a fourth vote finally landed. The vote now also reads
+the wall time since the first draw of the previous instant, and milliseconds win
+if either reading says so, which keeps a held instant correct. `--clock` drives
+it through `Clock::SetWallForTest`; `debugLastCallOnly` is the old rule.
+
+**"Puts things back" meant "puts defaults back" (v0.1.0).** The renderer set
+each binding to 0 and the unpack alignment to 4 on the way out, which is the
+default, not the host's: blend, depth test, the active unit and the textures on
+units 0 and 3 came back fixed, program and VAO at 0, viewport full. It uploaded
+through any pixel-unpack buffer the host had bound and drew under the host's
+scissor or culling. `HostGLState` (`source/GLState.h`) now captures on the way
+in and restores on the way out, and `Render.cpp`'s upload binds on unit 0
+explicitly.
+
+**`--diag` must run in its own process, first.** The log is set up once per
+process, so anything that logs before it hides the cost it measures. verify.sh runs it first, on its own; it works under `$TMPDIR`. The
+one disk write a constructor still makes is by design: inside Arena or Avenue,
+the first one in a process writes the bundled presets (`installBundled`),
+because the SDK's prototype instance is built before Arena lists its presets.
+
+**`tools/sweep.py` left a temp folder behind** of about 50 PNGs per run in
+`$TMPDIR`; it removes it at exit now.
+
 **Siblings moved.** `~/dev/wipe` and friends were landed into `~/Projects`
 during this build; the templates were re-read from there.
 
@@ -260,8 +302,8 @@ Inherited from the fleet and honoured without incident: the OBJECT library;
 STANDARD defaults (every count here is `FF_TYPE_INTEGER` instead); an option's
 range reading back 0..1; `StoatworksAboutParams.h` after the SDK; the synthetic
 clock; integer hashing; reserved GLSL words; the universal-arch latch; the
-scoped bindings clearing rather than restoring (this plugin binds by hand and
-puts things back).
+scoped bindings clearing rather than restoring (this plugin binds by hand, and
+since v0.1.1 `HostGLState` puts back the host's own state, not the defaults).
 
 ---
 
@@ -275,10 +317,17 @@ puts things back).
     source/Copperlist.*     the plugin: parameters, fields from the clock,
                             accumulated speeds, upload and draw
     source/Render.*         layout (Integer / Fit / Fit Smooth, pixel aspect) and GL
+    source/GLState.h        HostGLState: the host's GL state, put back as found (v0.1.1)
     source/Shaders.*        one triangle, one texelFetch (or four, blended)
     source/Controls.h       parameter ids, ranges, 0..1 to demo units
-    source/Clock.*          the host clock's unit, measured (from flipbook)
-    source/Diag.*           a log file
+    source/Clock.*          the host clock's unit, measured (from flipbook); the
+                            vote reads the instant as well as the call (v0.1.1)
+    source/Diag.*           a log file, its folder made with mkdir(2)
+    source/ArenaPresets.*   the fleet's Arena-preset installer, vendored by
+                            resolume-presets/sync.sh (edit the master)
+    cmake/ArenaPresets.cmake  compiles presets/arena/**.xml into the plugin
+    presets/arena.json      the six presets, by hand; arena-schema.json is
+                            harvested; presets/arena/ is what the kit builds
     tools/cptest/           the harness; also --out (a PNG) and --pipe (raw RGBA
                             frames and a cue sheet, the fleet's filming format)
     tools/sweep.py          no control is silently dead
@@ -358,7 +407,8 @@ side table keyed by the chip address of each bar's MOVE (`chip::Debug::
 wideColour`). Not reachable from any parameter.
 
 **No presets, no OpenFX port.** Neither is required for 0.1.0. The browser
-demo came later; see "The browser demo" below.
+demo came later; see "The browser demo" below. v0.1.1 added six presets to
+Resolume's own menu, still with no Preset control; see "Arena-native presets".
 
 ---
 
@@ -377,6 +427,19 @@ sizes; a universal bundle that exports `plugMain`, ad-hoc signs, instantiates
 under `oxbow selftest` and probes as **SW Copperlist / CP01 / source / inputs
 0..0**.
 
+**Added for v0.1.1, on macOS:** `tools/verify.sh` passes against the v0.1.1
+code: 13 suites, the demo port 0 pixels different over 500 frames, both sweeps
+0 dead. Repeat draws are the one draw (270 of 270); the clock decides at instant
+4 in all four cases; the host's GL state comes back (0 / 0 / 0) at both rasters;
+the log folder is made through a quoted path; fourteen negative controls fail as
+they must. Alpha is right: 255 on screen, (0,0,0,0) outside under Background =
+Transparent, and Fit Smooth's edge hard with no half-alpha. The plugin was
+loaded in Arena 7.29 on macOS; every preset is listed under SW Copperlist, and
+opening the source with each one gives exactly the values `presets/arena.json`
+asks for, read back through Arena's REST API (`arena_presets.py check`). Each
+was drawn in Arena as a still (`arena_presets.py shots`); none was checked
+moving. The bench was not re-taken: the machine's load average was 32.
+
 **The cost**, `cptest --bench`, fastest of five passes while other plugin
 builds were loading this machine: the emulation is about **0.86 ms a field**
 on the CPU whatever the output size (it was 0.99 before the compose stopped
@@ -387,7 +450,10 @@ in six runs no field at all.
 
 **Assumed, or not yet done:**
 
-- **Never loaded into Resolume on macOS.** On Windows, v0.1.0's CI build
+- **On macOS, Resolume has only checked the presets.** That check sets values
+  and reads them back, and the stills show each preset once, standing still;
+  the clock, the text field and the picture were not measured in Arena.
+  v0.1.1 on Windows: WINDOWS_PENDING. On Windows, v0.1.0's CI build
   passed the fleet Arena gate 9 of 9 in Arena 7.27.1 on llvmpipe (2026-09-24):
   it loads from Extra Effects, registers as `SW Copperlist` / `CP01` / source,
   all 30 host controls match the declaration, it renders and the log is clean.
@@ -504,6 +570,52 @@ no audio caveat to make.
   not the plugin's.
 - **The kit was copied into `demo/vendor/` by hand**, because `sync.sh` skips a
   repo with no `demo/`. From now on `sync.sh copperlist` maintains it.
+
+---
+
+## Arena-native presets
+
+From v0.1.1 SW Copperlist carries six presets for Resolume's own preset menu:
+Rainbow Bars, Fire Wave, Ice Cube, Starfield, Bob Chain and One Plane. There is
+no Preset control, so all six are Arena-only and none sets one. It is a
+**source**, so they live under `Sources/SW Copperlist/`, a source preset carries
+no Opacity, and Arena opens one into a clip.
+
+- **`presets/arena.json` is edited by hand.** Values are what Arena's REST API
+  shows: the integer controls in their own range (Scroll Speed, Bar Count, Bar
+  Height, Star Count, Star Speed, Layers, Bob Count, Bitplanes), standard sliders
+  0..1, options by name, booleans true/false. Each preset sets all twenty look
+  controls. `keep`: Standard (it changes the field rate and the screen height, so
+  framing and sync with the composition), Scaling and Pixel Aspect (framing),
+  Background (how the layer composites over the one below). The kit never carries
+  the Text (a text control: the operator's own message) or the About block.
+- **`arena_presets.py build <worktree>`**, from
+  `~/Projects/infrastructure/stoatworks-backend/resolume-presets`, turns
+  arena.json and `presets/arena-schema.json` into
+  `presets/arena/Sources/SW Copperlist/*.xml`. Commit the XML;
+  `cmake/ArenaPresets.cmake` compiles it in under ledger key `CP01`, so a build
+  needs nothing but CMake.
+- **`tools/verify.sh`'s "Arena presets" step** runs `build . --check` and fails
+  if the XML is stale. Without the backend checkout it skips loudly
+  (`ARENA_PRESETS_KIT` points it elsewhere).
+- **`arena-schema.json` comes from `arena_presets.py harvest`** against a running
+  Arena with the dev build installed. Redo it when a control is added, renamed
+  or re-ranged.
+- **`check` and `shots` need Arena restarted** on the new build: it reads its
+  preset folder once, at startup.
+
+Traps:
+
+- **Dependent controls.** Wave Length needs Wave Height above 0; the other Bars,
+  Stars and Cube controls need Bar Count, Star Count and Cube On; Filled's three
+  shades show only at Bitplanes 5, and bobs need 3 or more; Colour Cycle and the
+  wave need non-empty Text. Every preset still writes all twenty, so turning a
+  part back on gives the preset's setting, not the last one. One Plane at
+  Bitplanes 1 leaves only a one-colour scroller over the bars and stars.
+- **A preset's name is its file name**, and Arena drops commas from what it
+  lists. `build` refuses a comma.
+- **A preset renamed or dropped in a later release stays on users' disks**: the
+  installer never deletes. Keep these six names once v0.1.1 ships.
 
 ---
 
