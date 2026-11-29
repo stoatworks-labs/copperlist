@@ -38,15 +38,15 @@ frames, but it's still a port rather than the plugin, so have a read of
 
 ## Download
 
-**[v0.1.0](https://github.com/stoatworks-labs/copperlist/releases/tag/v0.1.0)** — prebuilt for macOS and Windows. Pick your platform:
+**[v0.1.1](https://github.com/stoatworks-labs/copperlist/releases/tag/v0.1.1)** — prebuilt for macOS and Windows. Pick your platform:
 
 <details>
 <summary><b>macOS</b> — Universal (Apple Silicon + Intel)</summary>
 
 | Build | Download | Size |
 | --- | --- | --- |
-| Universal (Apple Silicon + Intel) · .dmg disk image | [`copperlist-0.1.0-macos-universal.dmg`](https://github.com/stoatworks-labs/copperlist/releases/download/v0.1.0/copperlist-0.1.0-macos-universal.dmg) | 247 KB |
-| Universal (Apple Silicon + Intel) · .zip archive | [`copperlist-macos-universal.zip`](https://github.com/stoatworks-labs/copperlist/releases/latest/download/copperlist-macos-universal.zip) | 208 KB |
+| Universal (Apple Silicon + Intel) · .dmg disk image | [`copperlist-0.1.1-macos-universal.dmg`](https://github.com/stoatworks-labs/copperlist/releases/download/v0.1.1/copperlist-0.1.1-macos-universal.dmg) | 289 KB |
+| Universal (Apple Silicon + Intel) · .zip archive | [`copperlist-macos-universal.zip`](https://github.com/stoatworks-labs/copperlist/releases/latest/download/copperlist-macos-universal.zip) | 243 KB |
 
 </details>
 
@@ -55,8 +55,8 @@ frames, but it's still a port rather than the plugin, so have a read of
 
 | Build | Download | Size |
 | --- | --- | --- |
-| x64 · .exe installer | [`copperlist-0.1.0-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/copperlist/releases/download/v0.1.0/copperlist-0.1.0-windows-x86_64-setup.exe) | 230 KB |
-| x64 · .zip archive | [`copperlist-windows-x86_64.zip`](https://github.com/stoatworks-labs/copperlist/releases/latest/download/copperlist-windows-x86_64.zip) | 125 KB |
+| x64 · .exe installer | [`copperlist-0.1.1-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/copperlist/releases/download/v0.1.1/copperlist-0.1.1-windows-x86_64-setup.exe) | 276 KB |
+| x64 · .zip archive | [`copperlist-windows-x86_64.zip`](https://github.com/stoatworks-labs/copperlist/releases/latest/download/copperlist-windows-x86_64.zip) | 151 KB |
 
 </details>
 
